@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dairy Seva v4 - Dairy Farm Khata</title>
+<title>Dairy Seva v5 - Dairy Farm Khata</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -151,26 +151,27 @@ let milks={}, animals={}, gobars={}, labours={}, attendance={}, expenses={}, buy
 function fmt(n){return '₹'+(parseInt(n)||0).toLocaleString('en-IN')}
 function fmtL(n){return (parseFloat(n)||0).toFixed(1)+' Ltr'}
 function todayStr(){return new Date(Date.now()+19800000).toISOString().split('T')[0]}
+function showReg(v){['loginName','loginFarm','loginVillage'].forEach(i=>document.getElementById(i).parentElement.classList.toggle('hidden',!v))}
 function doLogin0(){
-let mobile=document.getElementById('loginMobile').value.trim().replace(/\D/g,'');
-let name=document.getElementById('loginName').value.trim();
-let farm=document.getElementById('loginFarm').value.trim();
-let village=document.getElementById('loginVillage').value.trim();
-let pin=document.getElementById('loginPin').value.trim();
+let g=id=>document.getElementById(id).value.trim(),mobile=g('loginMobile').replace(/\D/g,''),pin=g('loginPin');
 if(mobile.length!==10) return alert('10 Digit Mobile Daliye');
-if(!name) return alert('Naam Daliye');
-if(!farm) return alert('Dairy Farm Ka Naam Daliye - Jaise Ganga Dairy Farm');
 if(pin.length!==4) return alert('4 Digit PIN Daliye');
-let ownerId='owner_'+mobile;
-db.ref('dairyOwners/'+ownerId).once('value').then(snap=>{
-let ex=snap.val();
-if(ex && ex.pin!==pin && ex.pin!==window._ph){alert('❌ Galat PIN!');return;}
-if(!ex){db.ref('dairyOwners/'+ownerId).set({mobile,name,farmName:farm,village,pin:window._ph,createdAt:new Date().toISOString()});alert('✅ Naya Khata Ban Gaya! Welcome '+farm);}
-else{db.ref('dairyOwners/'+ownerId).update({name,farmName:farm,village,pin:window._ph});}
+let ownerId='owner_'+mobile,ref=db.ref('dairyOwners/'+ownerId);
+ref.once('value').then(snap=>{let ex=snap.val(),name,farm,village;
+if(ex){
+ if(![ex.pin,ex.pinHash].some(x=>x!=null&&(String(x)===pin||String(x)===window._ph))){alert('❌ Galat PIN!');return;}
+ name=ex.name||'Owner';farm=ex.farmName||'Dairy Seva';village=ex.village||'';
+ ref.update({pin:window._ph,lastLogin:Date.now()});
+}else{
+ name=g('loginName');farm=g('loginFarm');village=g('loginVillage');
+ if(!name||!farm){showReg(true);return alert('🆕 Ye number naya hai. Apna Naam aur Dairy Farm ka naam bhi daalo, phir dobara dabao.');}
+ ref.set({mobile,name,farmName:farm,village,pin:window._ph,createdAt:new Date().toISOString()});alert('✅ Naya Khata Ban Gaya! Welcome '+farm);
+}
 currentOwner={id:ownerId,mobile,name,farmName:farm,village}; farmName=farm;
 localStorage.setItem('dairyOwner',JSON.stringify(currentOwner));localStorage.setItem('dairyPin',pin);openApp();
 });
 }
+document.addEventListener('DOMContentLoaded',()=>showReg(false));
 function doLogout(){if(confirm('Logout karna hai?')){localStorage.removeItem('dairyOwner');localStorage.removeItem('dairyPin');location.reload();}}
 function openApp(){
 if(!currentOwner) return;
